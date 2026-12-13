@@ -97,7 +97,7 @@ select{background:#00000040;border:1px solid var(--line);border-radius:8px;paddi
       <li>Building look: walls, windows, sunshades, parapets, stair rooms and water tanks are generated from the footprint and height. They are typical of Jamnagar buildings, not reconstructed from photos.</li>
       <li>Roads, lake, parks, flyover: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL. Road widths from OSM lane tags where present, otherwise class defaults.</li>
       <li>Terrain: Copernicus GLO-30 DSM (© DLR e.V. / Airbus, ESA Copernicus), filtered to approximate bare ground.</li>
-      <li>Trees: ESA WorldCover 2021 v200 tree-cover pixels (CC BY 4.0), one tree per 10 m pixel; tree size is generic.</li>
+      <li>Trees: ESA WorldCover 2021 v200 tree-cover pixels (CC BY 4.0), one tree per 10 m pixel across the whole city, skipping buildings and water; tree shape and size are generic.</li>
       <li>Imagery: Esri World Imagery (Esri, Maxar, Earthstar Geographics and the GIS user community), or modified Copernicus Sentinel-2 data of 10 Dec 2026.</li>
       <li>Landmark models: Blender, approximate; detailed reconstruction is planned.</li>
     </ul>
@@ -205,7 +205,7 @@ const cityStyle=()=>colorByUse?useStyle(TYPES,'#e6e6e6'):undefined;
 let bld,lm,trees,city;
 (async()=>{
   try{
-    [bld,lm,trees]=await Promise.all([['buildings.json',C.ShadowMode.CAST_ONLY],['landmarks.json',C.ShadowMode.CAST_ONLY],['trees.json',C.ShadowMode.ENABLED]].map(([u,m])=>C.Cesium3DTileset.fromUrl(u,{shadows:m})));
+    [bld,lm,trees]=await Promise.all([['buildings.json',C.ShadowMode.CAST_ONLY],['landmarks.json',C.ShadowMode.CAST_ONLY],['city/trees.json?v=trees-1',C.ShadowMode.ENABLED]].map(([u,m])=>C.Cesium3DTileset.fromUrl(u,{shadows:m})));
     bld.style=styleFor(); [bld,lm,trees].forEach(t=>sc.primitives.add(t));
     let pending=3;const done=()=>{if(--pending<=0)status('');};
     [bld,lm,trees].forEach(t=>t.initialTilesLoaded.addEventListener(done));
