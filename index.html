@@ -82,7 +82,8 @@ select{background:#00000040;border:1px solid var(--line);border-radius:8px;paddi
       <label><input type="checkbox" id="cbW" checked>Water</label>
       <label><input type="checkbox" id="cbS" checked>Shadows</label>
       <label><input type="checkbox" id="cbT" checked>Labels</label>
-      <label><input type="checkbox" id="cbC" checked>Colour by use</label>
+      <label><input type="checkbox" id="cbC">Colour by use</label>
+      <label><input type="checkbox" id="cbOld">Old block model</label>
     </div>
     <div class="legend" id="legend"></div>
   </details>
@@ -91,7 +92,9 @@ select{background:#00000040;border:1px solid var(--line);border-radius:8px;paddi
     <ul class="src">
       <li>Buildings: <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps</a> 2026-11-18 (Microsoft ML footprints, Google Open Buildings, OpenStreetMap), ODbL.</li>
       <li>Names and use: Overture places (CDLA-Permissive-2.0) and OpenStreetMap tags.</li>
-      <li>Heights: 19 buildings from OSM/Overture floor counts; all others estimated from footprint size and area. Shown on each building.</li>
+      <li>Heights: 37 buildings from OpenStreetMap or Overture floor counts. All others are estimated from the JRC GHSL average building height for their 100 m cell (2018, CC BY 4.0), varied per building. Click a building to see which.</li>
+      <li>Building use: only from evidence (OSM tags, businesses listed inside, building names, land-use areas). Buildings without evidence are marked Unclassified.</li>
+      <li>Building look: walls, windows, sunshades, parapets, stair rooms and water tanks are generated from the footprint and height. They are typical of Jamnagar buildings, not reconstructed from photos.</li>
       <li>Roads, lake, parks, flyover: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL. Road widths from OSM lane tags where present, otherwise class defaults.</li>
       <li>Terrain: Copernicus GLO-30 DSM (© DLR e.V. / Airbus, ESA Copernicus), filtered to approximate bare ground.</li>
       <li>Trees: ESA WorldCover 2021 v200 tree-cover pixels (CC BY 4.0), one tree per 10 m pixel; tree size is generic.</li>
@@ -110,7 +113,9 @@ select{background:#00000040;border:1px solid var(--line);border-radius:8px;paddi
 const C=Cesium, CFG=window.JT_CONFIG||{};
 C.Ion.defaultAccessToken=CFG.ionToken||'';
 const W=70.048,S=22.456,E=70.082,N=22.480;
-const TYPES=[['Residential','#f1ece2'],['Commercial','#e8b86b'],['Religious','#e07a3f'],['Government','#7fa7c9'],['Education','#9cc08a'],['Health','#e58c9a'],['Hotel','#b39ddb'],['Heritage','#c9a23a'],['Other','#cfcfcf']];
+const TYPES=[['Residential','#f3e9d2'],['Commercial','#e8b86b'],['Industrial','#9aa6b2'],['Public','#7fa7c9'],['Religious','#e07a3f'],['Historical','#c9a23a'],['Unclassified','#e6e6e6']];
+const OLDTYPES=[['Residential','#f1ece2'],['Commercial','#e8b86b'],['Religious','#e07a3f'],['Government','#7fa7c9'],['Education','#9cc08a'],['Health','#e58c9a'],['Hotel','#b39ddb'],['Heritage','#c9a23a'],['Other','#cfcfcf']];
+const DEBUG=/[?&]debug=1/.test(location.search);
 const PLACES=[
  {id:'overview',label:'Overview',lon:70.0655,lat:22.4672,r:1500,h:10,p:-38},
  {id:'saat',label:'Saat Rasta',lon:70.05773,lat:22.47067,r:330,h:35,p:-32,title:'Saat Rasta (7 Rasta) circle',text:'Seven roads meet at this circle west of Lakhota Lake. The ring flyover follows OpenStreetMap road data; its deck height is estimated. The fountain and lamps in the circle are placeholders until the detailed model is built.'},
@@ -193,9 +198,11 @@ makeTerrain().then(tp=>{viewer.terrainProvider=tp;}).catch(e=>console.warn('terr
 function setTime(h){const d=new Date(Date.UTC(2026,11,13,0,0));d.setUTCMinutes(Math.round((h-5.5)*60));viewer.clock.currentTime=C.JulianDate.fromDate(d);viewer.clock.shouldAnimate=false;
   const hh=Math.floor(h),mm=Math.round((h-hh)*60);$('tlabel').textContent=((hh+11)%12+1)+':'+String(mm).padStart(2,'0')+(hh<12?' AM':' PM');}
 setTime(16);
-let colorByUse=true;
-const styleFor=()=>new C.Cesium3DTileStyle({color:colorByUse?{conditions:[...TYPES.map(([t,c])=>["${type} === '"+t+"'","color('"+c+"')"]),['true',"color('#f1ece2')"]]}:"color('#efeae0')"});
-let bld,lm,trees;
+let colorByUse=false;
+const useStyle=(types,dflt)=>new C.Cesium3DTileStyle({color:{conditions:[...types.map(([t,c])=>["${type} === '"+t+"'","color('"+c+"')"]),['true',"color('"+dflt+"')"]]}});
+const styleFor=()=>colorByUse?useStyle(OLDTYPES,'#f1ece2'):new C.Cesium3DTileStyle({color:"color('#efeae0')"});
+const cityStyle=()=>colorByUse?useStyle(TYPES,'#e6e6e6'):undefined;
+let bld,lm,trees,city;
 (async()=>{
   try{
     [bld,lm,trees]=await Promise.all([['buildings.json',C.ShadowMode.CAST_ONLY],['landmarks.json',C.ShadowMode.CAST_ONLY],['trees.json',C.ShadowMode.ENABLED]].map(([u,m])=>C.Cesium3DTileset.fromUrl(u,{shadows:m})));
@@ -204,7 +211,18 @@ let bld,lm,trees;
     [bld,lm,trees].forEach(t=>t.initialTilesLoaded.addEventListener(done));
     setTimeout(()=>status(''),30000);
   }catch(e){status('Could not load the 3D tiles: '+e.message);console.error(e);}
+  // procedural city (levels of detail, streamed). The older block model stays as a fallback layer.
+  try{
+    city=await C.Cesium3DTileset.fromUrl('city/tileset.json',{shadows:C.ShadowMode.CAST_ONLY,maximumScreenSpaceError:16,cacheBytes:512*1024*1024,maximumCacheOverflowBytes:256*1024*1024,dynamicScreenSpaceError:true,foveatedScreenSpaceError:true});
+    city.style=cityStyle(); sc.primitives.add(city);
+    if(bld){bld.show=false;} $('cbOld').checked=false; $('cbB').checked=true;
+  }catch(e){console.warn('city tileset not available, showing the block model',e);city=null;if(bld)bld.show=true;$('cbOld').checked=true;}
 })();
+if(DEBUG){const box=document.createElement('div');box.id='dbg';box.style.cssText='position:absolute;left:12px;bottom:34px;z-index:9;background:#0f2230d0;color:#fff;font:12px/1.4 monospace;padding:8px 10px;border-radius:8px;white-space:pre';document.body.appendChild(box);
+  let n=0,t0=performance.now(),fps=0;sc.postRender.addEventListener(()=>{n++;const t=performance.now();if(t-t0>=1000){fps=n*1000/(t-t0);n=0;t0=t;
+    const mb=x=>(x/1048576).toFixed(0);const st=city?city.statistics:null;
+    box.textContent='fps '+fps.toFixed(0)+'\ncity GPU/geom+tex MB '+(city?mb(city.totalMemoryUsageInBytes):'-')+'\ncity tiles loaded '+(st?st.numberOfLoadedTilesTotal:'-')+'  selected '+(st?st.selected:'-')+'\ncity triangles '+(st?(st.numberOfTrianglesSelected/1e6).toFixed(2)+' M':'-')+'\nJS heap MB '+(performance.memory?mb(performance.memory.usedJSHeapSize):'-');}});
+  sc.requestRenderMode=false;}
 // ---------- water ----------
 const water=[];
 fetch('data/lakes.geojson').then(r=>r.json()).then(fc=>{for(const f of fc.features){
@@ -238,6 +256,18 @@ $('close').addEventListener('click',hideInfo);
 let hi=null,hiCol=null;function clearHi(){if(hi){try{hi.color=hiCol}catch(e){}hi=null;}}
 new C.ScreenSpaceEventHandler(sc.canvas).setInputAction(ev=>{
   const f=sc.pick(ev.position); clearHi();
+  if(f instanceof C.Cesium3DTileFeature&&city&&f.tileset===city){
+    hi=f;hiCol=C.Color.clone(f.color);f.color=C.Color.fromCssColorString('#ffd84d');
+    const g=k=>f.getProperty(k);const ht=g('height'),hc=g('heightConfidence'),cc=g('classConfidence');
+    const tag=c=>'<span class="'+(c==='high'?'ver':'est')+'">'+(c==='high'?'from map data':c==='medium'?'likely':c==='low'?'estimated':'unknown')+'</span>';
+    showInfo('<h2>'+esc(g('name')||'Unnamed building')+'</h2><div class="k">'+esc(g('type'))+' '+tag(cc)+'</div><table>'+
+      '<tr><td class="k">Use from</td><td>'+esc(g('classSource'))+'</td></tr>'+
+      '<tr><td class="k">Height</td><td>'+(ht?esc(ht.toFixed(1))+' m':'—')+', '+esc(g('floors'))+' floors '+tag(hc)+'</td></tr>'+
+      '<tr><td class="k">Height from</td><td>'+esc(g('heightSource'))+'</td></tr>'+
+      '<tr><td class="k">Ground</td><td>'+(g('ground')!=null?esc(g('ground').toFixed(1))+' m (approx.)':'—')+'</td></tr>'+
+      '<tr><td class="k">Footprint</td><td>'+esc(g('source'))+'</td></tr>'+
+      '<tr><td class="k">Look</td><td>Windows, roof tanks and colours are typical for this kind of building, generated by the model. They are not copied from photos.</td></tr></table>');
+    return;}
   if(f instanceof C.Cesium3DTileFeature&&f.tileset===bld){
     hi=f;hiCol=C.Color.clone(f.color);f.color=C.Color.fromCssColorString('#ffd84d');
     const n=f.getProperty('name'),t=f.getProperty('type'),ht=f.getProperty('height'),fl=f.getProperty('floors'),src=f.getProperty('source'),hs=f.getProperty('heightSource')||'estimated',gr=f.getProperty('ground');
@@ -264,14 +294,14 @@ $('results').addEventListener('click',e=>{const b=e.target.closest('button');if(
 // ---------- controls ----------
 $('time').addEventListener('input',e=>setTime(+e.target.value));
 const tog=(id,fn)=>$(id).addEventListener('change',e=>fn(e.target.checked));
-tog('cbB',v=>{if(bld)bld.show=v;});tog('cbL',v=>{if(lm)lm.show=v;});tog('cbTr',v=>{if(trees)trees.show=v;});
+tog('cbB',v=>{if(city)city.show=v;else if(bld)bld.show=v;});tog('cbOld',v=>{if(bld)bld.show=v;});tog('cbL',v=>{if(lm)lm.show=v;});tog('cbTr',v=>{if(trees)trees.show=v;});
 tog('cbR',v=>{for(const k of['roads','marks'])if(ds[k])ds[k].show=v;});tog('cbP',v=>{if(ds.parks)ds.parks.show=v;});
 tog('cbW',v=>water.forEach(w=>w.show=v));tog('cbS',v=>{viewer.shadows=v;});tog('cbT',v=>labels.forEach(l=>l.show=v));
-tog('cbC',v=>{colorByUse=v;if(bld)bld.style=styleFor();});
+tog('cbC',v=>{colorByUse=v;if(bld)bld.style=styleFor();if(city)city.style=cityStyle();});
 const start=PLACES.find(p=>'#'+p.id===location.hash)||PLACES[0];
 fly(start,0);
 window.addEventListener('hashchange',()=>{const p=PLACES.find(p=>'#'+p.id===location.hash);if(p)fly(p);});
-window.__twin={viewer,get tilesets(){return{bld,lm,trees}}};
+window.__twin={viewer,get tilesets(){return{bld,lm,trees,city}}};
 }
 </script>
 </body>
