@@ -188,7 +188,7 @@ function setImagery(v){const useS2=(v==='s2'||!esriLayer);if(esriLayer)esriLayer
 $('img').addEventListener('change',e=>setImagery(e.target.value));
 $('esrikey').value=storedKey()?'••••••••':'';
 $('keysave').addEventListener('click',()=>{const v=$('esrikey').value.trim();if(!v||v.startsWith('•'))return;try{localStorage.setItem('jt_esriKey',v)}catch(e){}$('esrikey').value='••••••••';$('img').value='esri';loadEsri();});
-$('keyclear').addEventListener('click',()=>{try{localStorage.removeItem('jt_esriKey')}catch(e){}$('esrikey').value='';loadEsri();});
+$('keyclear').addEventListener('click',()=>{try{localStorage.removeItem('jt_esriKey')}catch(e){}$('esrikey').value='';$('img').value='esri';loadEsri();});
 makeTerrain().then(tp=>{viewer.terrainProvider=tp;}).catch(e=>console.warn('terrain',e));
 function setTime(h){const d=new Date(Date.UTC(2026,11,13,0,0));d.setUTCMinutes(Math.round((h-5.5)*60));viewer.clock.currentTime=C.JulianDate.fromDate(d);viewer.clock.shouldAnimate=false;
   const hh=Math.floor(h),mm=Math.round((h-hh)*60);$('tlabel').textContent=((hh+11)%12+1)+':'+String(mm).padStart(2,'0')+(hh<12?' AM':' PM');}
