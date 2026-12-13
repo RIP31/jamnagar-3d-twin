@@ -104,7 +104,7 @@ const W=70.048,S=22.456,E=70.082,N=22.480;
 const TYPES=[['Residential','#f1ece2'],['Commercial','#e8b86b'],['Religious','#e07a3f'],['Government','#7fa7c9'],['Education','#9cc08a'],['Health','#e58c9a'],['Hotel','#b39ddb'],['Heritage','#c9a23a'],['Other','#cfcfcf']];
 const PLACES=[
  {id:'overview',label:'Overview',lon:70.0655,lat:22.4672,r:1500,h:10,p:-38},
- {id:'saat',label:'Saat Rasta',lon:70.05795,lat:22.47068,r:330,h:35,p:-32,title:'Saat Rasta (7 Rasta) circle',text:'Seven roads meet at this circle west of Lakhota Lake. The ring flyover follows OpenStreetMap road data; its deck height is estimated. The fountain and lamps in the circle are placeholders until the detailed model is built.'},
+ {id:'saat',label:'Saat Rasta',lon:70.05773,lat:22.47067,r:330,h:35,p:-32,title:'Saat Rasta (7 Rasta) circle',text:'Seven roads meet at this circle west of Lakhota Lake. The ring flyover follows OpenStreetMap road data; its deck height is estimated. The fountain and lamps in the circle are placeholders until the detailed model is built.'},
  {id:'lakhota',label:'Lakhota Lake',lon:70.0693,lat:22.4648,r:420,h:20,p:-30,title:'Lakhota Lake and Palace',text:'Lakhota (Ranmal) Lake with the round Lakhota Palace on its island, now a museum. Lake outline from OpenStreetMap, water level from Copernicus GLO-30. The palace model is approximate.'},
  {id:'townhall',label:'Town Hall',lon:70.0706,lat:22.4696,r:280,h:200,p:-33,title:'M.P. Shah Municipal Town Hall',text:'The town hall stands inside the round Town Hall Circle garden. The hall model is approximate.'},
  {id:'bedi',label:'Bedi Gate',lon:70.07315,lat:22.46985,r:220,h:300,p:-28,title:'Bedi Gate',text:'Bedi Gate chowk, where Bedi Road enters the old city. The gate model and its exact position are approximate and still to be verified.'}
@@ -139,7 +139,7 @@ sc.fog.enabled=true; sc.fog.density=0.0002;
 sc.screenSpaceCameraController.minimumZoomDistance=20; sc.screenSpaceCameraController.maximumZoomDistance=12000;
 sc.shadowMap.size=2048; sc.shadowMap.softShadows=true; sc.shadowMap.darkness=0.45; sc.shadowMap.maximumDistance=2500;
 let esriLayer=null,s2Layer=null;
-(async()=>{try{esriLayer=viewer.imageryLayers.add(await C.ImageryLayer.fromProviderAsync(C.ArcGisMapServerImageryProvider.fromBasemapType(C.ArcGisBaseMapType.SATELLITE)));}catch(e){console.warn('Esri imagery failed',e);$('img').value='s2';}
+(async()=>{try{esriLayer=new C.ImageryLayer(await C.ArcGisMapServerImageryProvider.fromBasemapType(C.ArcGisBaseMapType.SATELLITE));viewer.imageryLayers.add(esriLayer,0);}catch(e){console.warn('Esri imagery failed',e);$('img').value='s2';}
   s2Layer=viewer.imageryLayers.addImageryProvider(await C.SingleTileImageryProvider.fromUrl('sentinel2.jpg',{rectangle:C.Rectangle.fromDegrees(W,S,E,N),credit:'Contains modified Copernicus Sentinel-2 data 2026'}));
   setImagery($('img').value);})();
 function setImagery(v){if(s2Layer)s2Layer.show=(v==='s2'||!esriLayer);if(esriLayer)esriLayer.show=true;}
@@ -153,7 +153,7 @@ const styleFor=()=>new C.Cesium3DTileStyle({color:colorByUse?{conditions:[...TYP
 let bld,lm,trees;
 (async()=>{
   try{
-    [bld,lm,trees]=await Promise.all(['buildings.json','landmarks.json','trees.json'].map(u=>C.Cesium3DTileset.fromUrl(u,{shadows:C.ShadowMode.ENABLED})));
+    [bld,lm,trees]=await Promise.all([['buildings.json',C.ShadowMode.CAST_ONLY],['landmarks.json',C.ShadowMode.CAST_ONLY],['trees.json',C.ShadowMode.ENABLED]].map(([u,m])=>C.Cesium3DTileset.fromUrl(u,{shadows:m})));
     bld.style=styleFor(); [bld,lm,trees].forEach(t=>sc.primitives.add(t));
     let pending=3;const done=()=>{if(--pending<=0)status('');};
     [bld,lm,trees].forEach(t=>t.initialTilesLoaded.addEventListener(done));
@@ -174,8 +174,8 @@ drape('marks','data/markings.geojson',e=>{if(!e.polyline)return;e.polyline.mater
 drape('parks','data/parks.geojson',e=>{if(!e.polygon)return;const k=e.properties.k.getValue();e.polygon.material=C.Color.fromCssColorString(k==='pool'?'#3fa7d6':k==='pitch'?'#86b860':'#5f9445').withAlpha(k==='pool'?0.85:0.42);e.polygon.outline=false;e.polygon.classificationType=C.ClassificationType.TERRAIN;e.polygon.zIndex=0;}).catch(e=>console.warn('parks',e));
 // ---------- labels ----------
 const LC=sc.primitives.add(new C.LabelCollection()),PC=sc.primitives.add(new C.PointPrimitiveCollection()),labels=[];
-const LBL=[['Saat Rasta circle',70.05795,22.47068,80],['Lakhota Palace',70.0696,22.4647,70],['Lakhota Lake',70.0655,22.4655,45],['Town Hall',70.0705,22.4694,75],['Bedi Gate',70.07315,22.46985,80],['Khambhalia Gate',70.07106,22.46123,45],['Darbargadh',70.08003,22.46413,45],['Chandi Bazar',70.07783,22.46448,40]];
-for(const [t,lo,la,h] of LBL){const pos=C.Cartesian3.fromDegrees(lo,la,h),far=h>=70?7000:2500;
+const LBL=[['Saat Rasta circle',70.05773,22.47067,40],['Lakhota Palace',70.06957,22.46471,40],['Lakhota Lake',70.0655,22.4655,30],['Town Hall',70.0705,22.4694,45],['Bedi Gate',70.07315,22.46985,45],['Khambhalia Gate',70.07106,22.46123,45],['Darbargadh',70.08003,22.46413,45],['Chandi Bazar',70.07783,22.46448,40]];
+for(const [t,lo,la,h] of LBL){const pos=C.Cartesian3.fromDegrees(lo,la,h),far=h>=40?7000:2500;
   labels.push(LC.add({position:pos,text:t,font:'600 15px Hind, sans-serif',fillColor:C.Color.WHITE,outlineColor:C.Color.fromCssColorString('#0f2230'),outlineWidth:4,style:C.LabelStyle.FILL_AND_OUTLINE,verticalOrigin:C.VerticalOrigin.BOTTOM,pixelOffset:new C.Cartesian2(0,-8),disableDepthTestDistance:Number.POSITIVE_INFINITY,distanceDisplayCondition:new C.DistanceDisplayCondition(0,far),showBackground:true,backgroundColor:C.Color.fromCssColorString('#0f2230').withAlpha(0.55)}));
   labels.push(PC.add({position:pos,pixelSize:7,color:C.Color.fromCssColorString('#e0b96a'),outlineColor:C.Color.fromCssColorString('#0f2230'),outlineWidth:2,disableDepthTestDistance:Number.POSITIVE_INFINITY,distanceDisplayCondition:new C.DistanceDisplayCondition(0,far)}));}
 // ---------- navigation ----------
