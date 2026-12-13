@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jamnagar 3D digital twin</title>
+<meta name="description" content="Interactive 3D digital twin of central Jamnagar: Saat Rasta, Lakhota Lake and Palace, Town Hall and Bedi Gate. CesiumJS, 3D Tiles, open data.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hind:wght@400;500;600&family=Hind+Vadodara:wght@600&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/cesium@1.147.0/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--panel:#0f2230ee;--ink:#f4efe4;--mute:#b9c4cc;--sand:#e0b96a;--line:#ffffff22}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#0f2230;color:var(--ink);font:15px/1.45 Hind,system-ui,sans-serif;overflow:hidden}
+#map{position:absolute;inset:0}
+.cesium-viewer-bottom{left:auto!important;right:6px;bottom:4px!important}
+header{position:absolute;top:12px;left:12px;z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;width:min(340px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;backdrop-filter:blur(6px)}
+h1{font:600 22px/1.1 'Hind Vadodara',Hind,sans-serif;margin:0 0 2px}
+h1 span{color:var(--sand)}
+.sub{color:var(--mute);font-size:13px;margin:0 0 10px}
+.go{display:flex;flex-wrap:wrap;gap:6px}
+button,select,input{font:inherit;color:inherit}
+.go button{background:#ffffff12;border:1px solid var(--line);border-radius:999px;padding:7px 12px;min-height:38px;cursor:pointer;font-size:14px}
+.go button:hover,.go button:focus-visible,.go button.on{background:var(--sand);color:#1b1408;outline:none}
+#search{width:100%;margin-top:10px;background:#00000040;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:16px}
+#search:focus{outline:2px solid var(--sand)}
+#results{list-style:none;margin:4px 0 0;padding:0;max-height:180px;overflow:auto}
+#results li button{width:100%;text-align:left;background:none;border:0;padding:6px 4px;cursor:pointer;border-radius:6px}
+#results li button:hover,#results li button:focus-visible{background:#ffffff18;outline:none}
+#results small,.k{color:var(--mute)}
+details{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+summary{cursor:pointer;color:var(--mute);font-size:14px;min-height:28px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:6px 0;font-size:14px}
+.row input[type=range]{flex:1;accent-color:var(--sand)}
+.row label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.row input[type=checkbox]{accent-color:var(--sand);width:18px;height:18px}
+select{background:#00000040;border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;font-size:13px;margin-top:6px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:1px solid #0004}
+#info{position:absolute;right:12px;top:12px;z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;width:min(300px,calc(100vw - 24px));display:none}
+#info h2{font:600 18px/1.2 'Hind Vadodara',Hind,sans-serif;margin:0 22px 4px 0}
+#info p{margin:6px 0 0;font-size:14px}
+#info table{border-collapse:collapse;font-size:14px;margin-top:4px}
+#info td{padding:2px 10px 2px 0;vertical-align:top}
+.est{color:#ffcf7a}.ver{color:#9fe0a0}
+#close{position:absolute;right:6px;top:6px;background:none;border:0;font-size:20px;cursor:pointer;color:var(--mute);width:36px;height:36px}
+#load{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);z-index:6;background:var(--panel);border-radius:999px;padding:8px 16px;font-size:14px;border:1px solid var(--line)}
+.src{font-size:12.5px;color:var(--mute)}
+.src li{margin:3px 0}
+.src a{color:var(--sand)}
+@media(max-width:640px){header{padding:10px}h1{font-size:19px}.sub{display:none}#info{top:auto;bottom:34px}}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<header>
+  <h1>Jamnagar <span>3D</span></h1>
+  <p class="sub">Saat Rasta · Lakhota Lake · Town Hall · Bedi Gate. Drag to rotate, right-drag or Ctrl-drag to tilt, scroll to zoom. Click a building.</p>
+  <div class="go" id="go"></div>
+  <input id="search" type="search" placeholder="Search a shop, temple, school…" autocomplete="off" aria-label="Search places">
+  <ul id="results"></ul>
+  <details open>
+    <summary>Layers and time of day</summary>
+    <div class="row"><span>Imagery</span><select id="img" aria-label="Imagery"><option value="esri">Esri World Imagery (sharp)</option><option value="s2">Sentinel-2, 10 m (open data)</option></select></div>
+    <div class="row"><span>Time</span><input id="time" type="range" min="6" max="19" step="0.25" value="16" aria-label="Time of day"><b id="tlabel">4:00 PM</b></div>
+    <div class="row">
+      <label><input type="checkbox" id="cbB" checked>Buildings</label>
+      <label><input type="checkbox" id="cbL" checked>Landmarks</label>
+      <label><input type="checkbox" id="cbTr" checked>Trees</label>
+      <label><input type="checkbox" id="cbR" checked>Roads</label>
+      <label><input type="checkbox" id="cbP" checked>Parks</label>
+      <label><input type="checkbox" id="cbW" checked>Water</label>
+      <label><input type="checkbox" id="cbS" checked>Shadows</label>
+      <label><input type="checkbox" id="cbT" checked>Labels</label>
+      <label><input type="checkbox" id="cbC" checked>Colour by use</label>
+    </div>
+    <div class="legend" id="legend"></div>
+  </details>
+  <details>
+    <summary>Data sources and licences</summary>
+    <ul class="src">
+      <li>Buildings: <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps</a> 2026-11-18 (Microsoft ML footprints, Google Open Buildings, OpenStreetMap), ODbL.</li>
+      <li>Names and use: Overture places (CDLA-Permissive-2.0) and OpenStreetMap tags.</li>
+      <li>Heights: 19 buildings from OSM/Overture floor counts; all others estimated from footprint size and area. Shown on each building.</li>
+      <li>Roads, lake, parks, flyover: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL. Road widths from OSM lane tags where present, otherwise class defaults.</li>
+      <li>Terrain: Copernicus GLO-30 DSM (© DLR e.V. / Airbus, ESA Copernicus), filtered to approximate bare ground.</li>
+      <li>Trees: ESA WorldCover 2021 v200 tree-cover pixels (CC BY 4.0), one tree per 10 m pixel; tree size is generic.</li>
+      <li>Imagery: Esri World Imagery (Esri, Maxar, Earthstar Geographics and the GIS user community), or modified Copernicus Sentinel-2 data of 10 Dec 2026.</li>
+      <li>Landmark models: Blender, approximate; detailed reconstruction is planned.</li>
+    </ul>
+  </details>
+</header>
+<div id="info" role="dialog" aria-live="polite"><button id="close" aria-label="Close">×</button><div id="infoBody"></div></div>
+<div id="load">Loading 3D city…</div>
+<script src="config.js"></script>
+<script>window.CESIUM_BASE_URL='https://cdn.jsdelivr.net/npm/cesium@1.147.0/Build/Cesium/';</script>
+<script src="https://cdn.jsdelivr.net/npm/cesium@1.147.0/Build/Cesium/Cesium.js"></script>
+<script>
+{
+const C=Cesium, CFG=window.JT_CONFIG||{};
+C.Ion.defaultAccessToken=CFG.ionToken||'';
+if(CFG.esriKey)C.ArcGisMapService.defaultAccessToken=CFG.esriKey;
+const W=70.048,S=22.456,E=70.082,N=22.480;
+const TYPES=[['Residential','#f1ece2'],['Commercial','#e8b86b'],['Religious','#e07a3f'],['Government','#7fa7c9'],['Education','#9cc08a'],['Health','#e58c9a'],['Hotel','#b39ddb'],['Heritage','#c9a23a'],['Other','#cfcfcf']];
+const PLACES=[
+ {id:'overview',label:'Overview',lon:70.0655,lat:22.4672,r:1500,h:10,p:-38},
+ {id:'saat',label:'Saat Rasta',lon:70.05795,lat:22.47068,r:330,h:35,p:-32,title:'Saat Rasta (7 Rasta) circle',text:'Seven roads meet at this circle west of Lakhota Lake. The ring flyover follows OpenStreetMap road data; its deck height is estimated. The fountain and lamps in the circle are placeholders until the detailed model is built.'},
+ {id:'lakhota',label:'Lakhota Lake',lon:70.0693,lat:22.4648,r:420,h:20,p:-30,title:'Lakhota Lake and Palace',text:'Lakhota (Ranmal) Lake with the round Lakhota Palace on its island, now a museum. Lake outline from OpenStreetMap, water level from Copernicus GLO-30. The palace model is approximate.'},
+ {id:'townhall',label:'Town Hall',lon:70.0706,lat:22.4696,r:280,h:200,p:-33,title:'M.P. Shah Municipal Town Hall',text:'The town hall stands inside the round Town Hall Circle garden. The hall model is approximate.'},
+ {id:'bedi',label:'Bedi Gate',lon:70.07315,lat:22.46985,r:220,h:300,p:-28,title:'Bedi Gate',text:'Bedi Gate chowk, where Bedi Road enters the old city. The gate model and its exact position are approximate and still to be verified.'}
+];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const status=t=>{$('load').style.display=t?'block':'none';if(t)$('load').textContent=t;};
+// ---------- terrain from Copernicus GLO-30 (pre-filtered grid) ----------
+async function makeTerrain(){
+  const meta=await (await fetch('data/terrain_meta.json')).json();
+  const grid=new Float32Array(await (await fetch('data/terrain.bin')).arrayBuffer());
+  const Wd=meta.width,Hd=meta.height,edge=meta.min+ (meta.max-meta.min)*0.25;
+  const sample=(lon,lat)=>{let fx=(lon-meta.west)/meta.dx-0.5,fy=(lat-meta.north)/meta.dy-0.5;
+    if(fx<-2||fy<-2||fx>Wd+1||fy>Hd+1)return 14;
+    fx=Math.min(Math.max(fx,0),Wd-1.001);fy=Math.min(Math.max(fy,0),Hd-1.001);
+    const x0=Math.floor(fx),y0=Math.floor(fy),tx=fx-x0,ty=fy-y0,i=y0*Wd+x0;
+    return grid[i]*(1-tx)*(1-ty)+grid[i+1]*tx*(1-ty)+grid[i+Wd]*(1-tx)*ty+grid[i+Wd+1]*tx*ty;};
+  const ts=new C.GeographicTilingScheme(),n=33;
+  return new C.CustomHeightmapTerrainProvider({width:n,height:n,tilingScheme:ts,credit:'Terrain: Copernicus GLO-30',callback:(x,y,level)=>{
+    const r=ts.tileXYToRectangle(x,y,level),out=new Float32Array(n*n);
+    const w=C.Math.toDegrees(r.west),e=C.Math.toDegrees(r.east),no=C.Math.toDegrees(r.north),so=C.Math.toDegrees(r.south);
+    if(e<69.9||w>70.23||so>22.62||no<22.32){out.fill(14);return out;}
+    for(let j=0;j<n;j++)for(let i=0;i<n;i++)out[j*n+i]=sample(w+(e-w)*i/(n-1),no+(so-no)*j/(n-1));
+    return out;}});
+}
+// ---------- viewer ----------
+const viewer=new C.Viewer('map',{baseLayer:false,baseLayerPicker:false,geocoder:false,homeButton:false,sceneModePicker:false,navigationHelpButton:false,animation:false,timeline:false,fullscreenButton:false,infoBox:false,selectionIndicator:false,shadows:true,terrainShadows:C.ShadowMode.RECEIVE_ONLY,msaaSamples:4});
+const sc=viewer.scene,g=sc.globe;
+g.baseColor=C.Color.fromCssColorString('#8a8170');
+g.depthTestAgainstTerrain=true; g.showGroundAtmosphere=true; g.enableLighting=false;
+sc.fog.enabled=true; sc.fog.density=0.0002;
+sc.screenSpaceCameraController.minimumZoomDistance=20; sc.screenSpaceCameraController.maximumZoomDistance=12000;
+sc.shadowMap.size=2048; sc.shadowMap.softShadows=true; sc.shadowMap.darkness=0.45; sc.shadowMap.maximumDistance=2500;
+let esriLayer=null,s2Layer=null;
+(async()=>{try{esriLayer=viewer.imageryLayers.add(await C.ImageryLayer.fromProviderAsync(C.ArcGisMapServerImageryProvider.fromBasemapType(C.ArcGisBaseMapType.SATELLITE)));}catch(e){console.warn('Esri imagery failed',e);$('img').value='s2';}
+  s2Layer=viewer.imageryLayers.addImageryProvider(await C.SingleTileImageryProvider.fromUrl('sentinel2.jpg',{rectangle:C.Rectangle.fromDegrees(W,S,E,N),credit:'Contains modified Copernicus Sentinel-2 data 2026'}));
+  setImagery($('img').value);})();
+function setImagery(v){if(s2Layer)s2Layer.show=(v==='s2'||!esriLayer);if(esriLayer)esriLayer.show=true;}
+$('img').addEventListener('change',e=>setImagery(e.target.value));
+makeTerrain().then(tp=>{viewer.terrainProvider=tp;}).catch(e=>console.warn('terrain',e));
+function setTime(h){const d=new Date(Date.UTC(2026,11,13,0,0));d.setUTCMinutes(Math.round((h-5.5)*60));viewer.clock.currentTime=C.JulianDate.fromDate(d);viewer.clock.shouldAnimate=false;
+  const hh=Math.floor(h),mm=Math.round((h-hh)*60);$('tlabel').textContent=((hh+11)%12+1)+':'+String(mm).padStart(2,'0')+(hh<12?' AM':' PM');}
+setTime(16);
+let colorByUse=true;
+const styleFor=()=>new C.Cesium3DTileStyle({color:colorByUse?{conditions:[...TYPES.map(([t,c])=>["${type} === '"+t+"'","color('"+c+"')"]),['true',"color('#f1ece2')"]]}:"color('#efeae0')"});
+let bld,lm,trees;
+(async()=>{
+  try{
+    [bld,lm,trees]=await Promise.all(['buildings.json','landmarks.json','trees.json'].map(u=>C.Cesium3DTileset.fromUrl(u,{shadows:C.ShadowMode.ENABLED})));
+    bld.style=styleFor(); [bld,lm,trees].forEach(t=>sc.primitives.add(t));
+    let pending=3;const done=()=>{if(--pending<=0)status('');};
+    [bld,lm,trees].forEach(t=>t.initialTilesLoaded.addEventListener(done));
+    setTimeout(()=>status(''),30000);
+  }catch(e){status('Could not load the 3D tiles: '+e.message);console.error(e);}
+})();
+// ---------- water ----------
+const water=[];
+fetch('data/lakes.geojson').then(r=>r.json()).then(fc=>{for(const f of fc.features){
+  const pos=f.geometry.coordinates[0].flat();
+  water.push(sc.primitives.add(new C.Primitive({geometryInstances:new C.GeometryInstance({geometry:new C.PolygonGeometry({polygonHierarchy:new C.PolygonHierarchy(C.Cartesian3.fromDegreesArray(pos)),height:f.properties.level,vertexFormat:C.EllipsoidSurfaceAppearance.VERTEX_FORMAT})}),
+    appearance:new C.EllipsoidSurfaceAppearance({aboveGround:false,material:C.Material.fromType('Water',{baseWaterColor:new C.Color(0.13,0.33,0.38,0.93),blendColor:new C.Color(0.2,0.45,0.45,1),normalMap:C.buildModuleUrl('Assets/Textures/waterNormals.jpg'),frequency:1200,animationSpeed:0.008,amplitude:4,specularIntensity:0.5})})})));}}).catch(e=>console.warn('lakes',e));
+// ---------- roads, markings, parks (draped on terrain) ----------
+const ds={};
+async function drape(name,url,styler){const d=await C.GeoJsonDataSource.load(url,{clampToGround:true});for(const e of d.entities.values)styler(e);ds[name]=d;viewer.dataSources.add(d);return d;}
+drape('roads','data/roads.geojson',e=>{if(!e.polygon)return;const k=e.properties.k.getValue();e.polygon.material=k==='road'?C.Color.fromCssColorString('#55524f').withAlpha(0.82):C.Color.fromCssColorString('#cdbb96').withAlpha(0.8);e.polygon.outline=false;e.polygon.classificationType=C.ClassificationType.TERRAIN;e.polygon.zIndex=1;}).catch(e=>console.warn('roads',e));
+drape('marks','data/markings.geojson',e=>{if(!e.polyline)return;e.polyline.material=new C.PolylineDashMaterialProperty({color:C.Color.WHITE.withAlpha(0.85),dashLength:14});e.polyline.width=1.6;e.polyline.classificationType=C.ClassificationType.TERRAIN;e.polyline.zIndex=3;}).catch(e=>console.warn('marks',e));
+drape('parks','data/parks.geojson',e=>{if(!e.polygon)return;const k=e.properties.k.getValue();e.polygon.material=C.Color.fromCssColorString(k==='pool'?'#3fa7d6':k==='pitch'?'#86b860':'#5f9445').withAlpha(k==='pool'?0.85:0.42);e.polygon.outline=false;e.polygon.classificationType=C.ClassificationType.TERRAIN;e.polygon.zIndex=0;}).catch(e=>console.warn('parks',e));
+// ---------- labels ----------
+const LC=sc.primitives.add(new C.LabelCollection()),PC=sc.primitives.add(new C.PointPrimitiveCollection()),labels=[];
+const LBL=[['Saat Rasta circle',70.05795,22.47068,80],['Lakhota Palace',70.0696,22.4647,70],['Lakhota Lake',70.0655,22.4655,45],['Town Hall',70.0705,22.4694,75],['Bedi Gate',70.07315,22.46985,80],['Khambhalia Gate',70.07106,22.46123,45],['Darbargadh',70.08003,22.46413,45],['Chandi Bazar',70.07783,22.46448,40]];
+for(const [t,lo,la,h] of LBL){const pos=C.Cartesian3.fromDegrees(lo,la,h),far=h>=70?7000:2500;
+  labels.push(LC.add({position:pos,text:t,font:'600 15px Hind, sans-serif',fillColor:C.Color.WHITE,outlineColor:C.Color.fromCssColorString('#0f2230'),outlineWidth:4,style:C.LabelStyle.FILL_AND_OUTLINE,verticalOrigin:C.VerticalOrigin.BOTTOM,pixelOffset:new C.Cartesian2(0,-8),disableDepthTestDistance:Number.POSITIVE_INFINITY,distanceDisplayCondition:new C.DistanceDisplayCondition(0,far),showBackground:true,backgroundColor:C.Color.fromCssColorString('#0f2230').withAlpha(0.55)}));
+  labels.push(PC.add({position:pos,pixelSize:7,color:C.Color.fromCssColorString('#e0b96a'),outlineColor:C.Color.fromCssColorString('#0f2230'),outlineWidth:2,disableDepthTestDistance:Number.POSITIVE_INFINITY,distanceDisplayCondition:new C.DistanceDisplayCondition(0,far)}));}
+// ---------- navigation ----------
+function fly(p,dur=2){viewer.camera.flyToBoundingSphere(new C.BoundingSphere(C.Cartesian3.fromDegrees(p.lon,p.lat,20),10),{offset:new C.HeadingPitchRange(C.Math.toRadians(p.h),C.Math.toRadians(p.p),p.r),duration:dur});
+  document.querySelectorAll('#go button').forEach(b=>b.classList.toggle('on',b.dataset.id===p.id));
+  if(p.title)showInfo('<h2>'+esc(p.title)+'</h2><div class="k">Landmark</div><p>'+esc(p.text)+'</p>');else hideInfo();
+  try{history.replaceState(null,'',p.id==='overview'||!p.id?location.pathname:'#'+p.id)}catch(e){}}
+$('go').innerHTML=PLACES.map(p=>'<button data-id="'+p.id+'">'+esc(p.label)+'</button>').join('');
+$('go').addEventListener('click',e=>{const b=e.target.closest('button');if(b)fly(PLACES.find(p=>p.id===b.dataset.id));});
+$('legend').innerHTML=TYPES.map(([t,c])=>'<span><i style="background:'+c+'"></i>'+t+'</span>').join('');
+// ---------- info ----------
+function showInfo(h){$('infoBody').innerHTML=h;$('info').style.display='block';}
+function hideInfo(){$('info').style.display='none';clearHi();}
+$('close').addEventListener('click',hideInfo);
+let hi=null,hiCol=null;function clearHi(){if(hi){try{hi.color=hiCol}catch(e){}hi=null;}}
+new C.ScreenSpaceEventHandler(sc.canvas).setInputAction(ev=>{
+  const f=sc.pick(ev.position); clearHi();
+  if(f instanceof C.Cesium3DTileFeature&&f.tileset===bld){
+    hi=f;hiCol=C.Color.clone(f.color);f.color=C.Color.fromCssColorString('#ffd84d');
+    const n=f.getProperty('name'),t=f.getProperty('type'),ht=f.getProperty('height'),fl=f.getProperty('floors'),src=f.getProperty('source'),hs=f.getProperty('heightSource')||'estimated',gr=f.getProperty('ground');
+    const v=/verified/.test(hs);
+    showInfo('<h2>'+esc(n||'Unnamed building')+'</h2><div class="k">'+esc(t)+'</div><table><tr><td class="k">Height</td><td>'+(ht?esc(ht.toFixed(1))+' m':'—')+' <span class="'+(v?'ver':'est')+'">'+(v?'from map data':'estimated')+'</span></td></tr><tr><td class="k">Floors</td><td>'+esc(fl)+(v?'':' (estimated)')+'</td></tr><tr><td class="k">Ground</td><td>'+(gr!=null?esc(gr.toFixed(1))+' m above sea level (approx.)':'—')+'</td></tr><tr><td class="k">Footprint</td><td>'+esc(src)+'</td></tr></table>');
+    return;}
+  if(f&&(f.primitive===lm||f.tileset===lm)){
+    const pos=sc.pickPosition(ev.position);
+    if(pos){const c=C.Cartographic.fromCartesian(pos),lo=C.Math.toDegrees(c.longitude),la=C.Math.toDegrees(c.latitude);
+      let best=null,bd=1e9;for(const p of PLACES){if(!p.title)continue;const d=Math.hypot((p.lon-lo)*103000,(p.lat-la)*111000);if(d<bd){bd=d;best=p;}}
+      if(best&&bd<140){showInfo('<h2>'+esc(best.title)+'</h2><div class="k">Landmark</div><p>'+esc(best.text)+'</p>');return;}
+      showInfo('<h2>Flyover or lake edge</h2><div class="k">Infrastructure</div><p>Built from OpenStreetMap geometry. Deck heights are estimated.</p>');return;}}
+  if(f&&(f.primitive===trees||f.tileset===trees)){showInfo('<h2>Tree</h2><div class="k">Vegetation</div><p>Placed from an ESA WorldCover 2021 tree-cover pixel (10 m). Size is generic.</p>');return;}
+  hideInfo();
+},C.ScreenSpaceEventType.LEFT_CLICK);
+// ---------- search ----------
+let names=[];fetch('names.json').then(r=>r.json()).then(j=>names=j).catch(()=>{});
+$('search').addEventListener('input',e=>{const q=e.target.value.trim().toLowerCase();if(q.length<2){$('results').innerHTML='';return;}
+  const m=names.map((n,i)=>[n,i]).filter(([n])=>n[0].toLowerCase().includes(q)).slice(0,12);
+  $('results').innerHTML=m.length?m.map(([n,i])=>'<li><button data-i="'+i+'">'+esc(n[0])+' <small>'+esc(n[1])+'</small></button></li>').join(''):'<li><small>No match</small></li>';});
+$('results').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const n=names[+b.dataset.i];
+  fly({id:'',lon:n[2],lat:n[3],r:220,h:20,p:-35});
+  showInfo('<h2>'+esc(n[0])+'</h2><div class="k">'+esc(n[1])+'</div><p>Click the highlighted area\'s building for its height details.</p>');});
+// ---------- controls ----------
+$('time').addEventListener('input',e=>setTime(+e.target.value));
+const tog=(id,fn)=>$(id).addEventListener('change',e=>fn(e.target.checked));
+tog('cbB',v=>{if(bld)bld.show=v;});tog('cbL',v=>{if(lm)lm.show=v;});tog('cbTr',v=>{if(trees)trees.show=v;});
+tog('cbR',v=>{for(const k of['roads','marks'])if(ds[k])ds[k].show=v;});tog('cbP',v=>{if(ds.parks)ds.parks.show=v;});
+tog('cbW',v=>water.forEach(w=>w.show=v));tog('cbS',v=>{viewer.shadows=v;});tog('cbT',v=>labels.forEach(l=>l.show=v));
+tog('cbC',v=>{colorByUse=v;if(bld)bld.style=styleFor();});
+const start=PLACES.find(p=>'#'+p.id===location.hash)||PLACES[0];
+fly(start,0);
+window.addEventListener('hashchange',()=>{const p=PLACES.find(p=>'#'+p.id===location.hash);if(p)fly(p);});
+window.__twin={viewer,get tilesets(){return{bld,lm,trees}}};
+}
+</script>
+</body>
+</html>
