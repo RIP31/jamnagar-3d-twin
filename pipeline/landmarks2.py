@@ -136,5 +136,7 @@ for poly in (west,south):
         for yy in np.arange(mny,mxy,4.5):
             h=(zlib.crc32(f'{xx:.1f},{yy:.1f}'.encode())%1000)/1000
             if poly.buffer(-1.5).contains(Point(xx+h,yy)): trees+=tree(xx+h,yy+(h*3)%2,WL+0.9,0.8+0.5*h)
-save([(isl,(0.48,0.50,0.34,1),'island_ground',False),(trees,(0.20,0.34,0.15,1),'island_trees',False),(plt,(0.86,0.83,0.76,1),'jetty_platform',True),(edge,(0.9,0.88,0.82,1),'platform_parapet',True),(piers,(0.75,0.72,0.66,1),'piers',False)],REPO+'/tiles/lm_lakhota_extras.glb')
+# Dec 2026: the east causeway and statue bastion now come from the detailed Blender model
+# (pipeline/lakhota_palace_bpy.py -> tiles/lm_lakhota.glb), so the extras keep only the islands.
+save([(isl,(0.48,0.50,0.34,1),'island_ground',False),(trees,(0.20,0.34,0.15,1),'island_trees',False)],REPO+'/tiles/lm_lakhota_extras.glb')
 print('islands m2',round(west.area),round(south.area),'platform r 11 m, jetty',round(L.length),'m')

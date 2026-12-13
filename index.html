@@ -119,7 +119,7 @@ const DEBUG=/[?&]debug=1/.test(location.search);
 const PLACES=[
  {id:'overview',label:'Overview',lon:70.0655,lat:22.4672,r:1500,h:10,p:-38},
  {id:'saat',label:'Saat Rasta',lon:70.05773,lat:22.47067,r:330,h:35,p:-32,title:'Saat Rasta (7 Rasta) circle',text:'Seven roads meet at this circle west of Lakhota Lake. The circle is shown at ground level, as satellite imagery shows it. The 2025 flyover lands beside it; its deck height is estimated. The old fountain and lamp placeholders were removed because no reference confirmed them.'},
- {id:'lakhota',label:'Lakhota Lake',lon:70.0693,lat:22.4648,r:420,h:20,p:-30,title:'Lakhota Lake and Palace',text:'Lakhota (Ranmal) Lake with the round Lakhota Palace on its island, now a museum. Lake outline from OpenStreetMap, water level from Copernicus GLO-30. The palace model is approximate. The east jetty with its round platform, the wooded west island and the small south islet are traced from satellite imagery; their heights above the water are estimates.'},
+ {id:'lakhota',label:'Lakhota Lake',lon:70.0693,lat:22.4648,r:420,h:20,p:-30,title:'Lakhota Lake and Palace',text:'Lakhota (Ranmal) Lake with the round Lakhota Palace on its island, now a museum. Lake outline from OpenStreetMap, water level from Copernicus GLO-30. The palace is a detailed Blender model made from photo reference (two photos from the lake shore), not photogrammetry: the round two-storey palace, the domed cupola tower, the east tower with its open arched pavilion, the nine-arch causeway and the stone bastion with the horse-and-rider statue on its white pedestal. Positions and the bastion come from satellite imagery; heights and details are estimates. The wooded west island and the small south islet are traced from satellite imagery.'},
  {id:'townhall',label:'Town Hall',lon:70.0706,lat:22.4696,r:280,h:200,p:-33,title:'M.P. Shah Municipal Town Hall',text:'The town hall stands inside the round Town Hall Circle garden. Its outline is traced from satellite imagery; its 12 m height and flat roof are estimates, not measurements.'},
  {id:'bedi',label:'Bedi Gate',lon:70.07315,lat:22.46985,r:220,h:300,p:-28,title:'Bedi Gate',text:'Bedi Gate chowk, where Bedi Road enters the old city. The gate model and its exact position are approximate and still to be verified.'}
 ];
@@ -205,7 +205,7 @@ const cityStyle=()=>colorByUse?useStyle(TYPES,'#e6e6e6'):undefined;
 let bld,lm,trees,city;
 (async()=>{
   try{
-    [bld,lm,trees]=await Promise.all([['buildings.json',C.ShadowMode.CAST_ONLY],['landmarks.json?v=lm-2',C.ShadowMode.CAST_ONLY],['city/trees.json?v=trees-1',C.ShadowMode.ENABLED]].map(([u,m])=>C.Cesium3DTileset.fromUrl(u,{shadows:m})));
+    [bld,lm,trees]=await Promise.all([['buildings.json',C.ShadowMode.CAST_ONLY],['landmarks.json?v=lm-3',C.ShadowMode.CAST_ONLY],['city/trees.json?v=trees-1',C.ShadowMode.ENABLED]].map(([u,m])=>C.Cesium3DTileset.fromUrl(u,{shadows:m})));
     bld.style=styleFor(); [bld,lm,trees].forEach(t=>sc.primitives.add(t));
     let pending=3;const done=()=>{if(--pending<=0)status('');};
     [bld,lm,trees].forEach(t=>t.initialTilesLoaded.addEventListener(done));
