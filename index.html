@@ -213,7 +213,7 @@ let bld,lm,trees,city;
   }catch(e){status('Could not load the 3D tiles: '+e.message);console.error(e);}
   // procedural city (levels of detail, streamed). The older block model stays as a fallback layer.
   try{
-    city=await C.Cesium3DTileset.fromUrl('city/tileset.json',{shadows:C.ShadowMode.CAST_ONLY,maximumScreenSpaceError:16,cacheBytes:512*1024*1024,maximumCacheOverflowBytes:256*1024*1024,dynamicScreenSpaceError:true,foveatedScreenSpaceError:true});
+    city=await C.Cesium3DTileset.fromUrl('city/tileset.json?v=city-1',{shadows:C.ShadowMode.CAST_ONLY,maximumScreenSpaceError:16,cacheBytes:512*1024*1024,maximumCacheOverflowBytes:256*1024*1024,dynamicScreenSpaceError:true,foveatedScreenSpaceError:true});
     city.style=cityStyle(); sc.primitives.add(city);
     if(bld){bld.show=false;} $('cbOld').checked=false; $('cbB').checked=true;
   }catch(e){console.warn('city tileset not available, showing the block model',e);city=null;if(bld)bld.show=true;$('cbOld').checked=true;}
